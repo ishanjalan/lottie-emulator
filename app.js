@@ -47,35 +47,52 @@
   const svgBat = `<svg viewBox="0 0 8 15" fill="currentColor"><rect x="2" y="0" width="4" height="1.5" rx=".5"/><rect x=".5" y="1.5" width="7" height="13" rx="1.5" fill="none" stroke="currentColor" stroke-width=".8"/><rect x="1.5" y="3" width="5" height="10" rx=".8"/></svg>`;
   const svgUpload = `<svg width="11" height="11" viewBox="0 0 16 16" fill="none"><path d="M4 7l4-4 4 4M8 3v9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   const svgCopy = `<svg width="10" height="10" viewBox="0 0 16 16" fill="none"><rect x="5" y="5" width="9" height="9" rx="1.5" stroke="currentColor" stroke-width="1.3"/><path d="M3 11H2.5A1.5 1.5 0 011 9.5v-7A1.5 1.5 0 012.5 1h7A1.5 1.5 0 0111 2.5V3" stroke="currentColor" stroke-width="1.3"/></svg>`;
+  const svgDl = `<svg width="10" height="10" viewBox="0 0 16 16" fill="none"><path d="M8 2v9M4 8l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M2 13h12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>`;
 
-  /* ═══ URL Config Encoding ═══ */
+  /* ═══ Compressed URL Config (includes Lottie JSON data) ═══ */
   function encodeConfig(editable) {
     const cfg = { _e: editable ? 1 : 0 };
+    let hasData = false;
     MODES.forEach(m => {
       const s = state[m.key];
       const has = ZONES.some(z => s[z].json || s[z].link) || s.topColor !== '#FFFFFF' ||
         s.gradient1.start !== '#FFFFFF' || s.gradient1.end !== '#FFFFFF';
       if (!has) return;
+      hasData = true;
       cfg[m.key] = {
         tc: s.topColor,
         g1s: s.gradient1.start, g1e: s.gradient1.end,
         z: {}
       };
       ZONES.forEach(z => {
-        if (s[z].fileName || s[z].link) {
-          cfg[m.key].z[z] = { f: s[z].fileName || '', l: s[z].link || '' };
+        if (s[z].json || s[z].fileName || s[z].link) {
+          cfg[m.key].z[z] = {
+            f: s[z].fileName || '',
+            l: s[z].link || '',
+            j: s[z].json || null
+          };
         }
       });
     });
-    const hasData = Object.keys(cfg).some(k => k !== '_e');
     if (!hasData) return '';
-    return btoa(unescape(encodeURIComponent(JSON.stringify(cfg))));
+    try {
+      const jsonStr = JSON.stringify(cfg);
+      const compressed = pako.deflate(jsonStr);
+      const binStr = Array.from(compressed, b => String.fromCharCode(b)).join('');
+      return btoa(binStr);
+    } catch (e) {
+      console.error('Encode error:', e);
+      return '';
+    }
   }
 
   function decodeConfig(hash) {
     try {
-      const json = decodeURIComponent(escape(atob(hash)));
-      const cfg = JSON.parse(json);
+      const binStr = atob(hash);
+      const bytes = new Uint8Array(binStr.length);
+      for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
+      const jsonStr = pako.inflate(bytes, { to: 'string' });
+      const cfg = JSON.parse(jsonStr);
       const editable = cfg._e === 1;
       Object.entries(cfg).forEach(([mk, c]) => {
         if (mk === '_e') return;
@@ -86,15 +103,18 @@
         if (c.g1e) s.gradient1.end = c.g1e;
         if (c.z) {
           Object.entries(c.z).forEach(([z, d]) => {
-            if (s[z]) {
-              if (d.f) s[z].fileName = d.f;
-              if (d.l) s[z].link = d.l;
-            }
+            if (!s[z]) return;
+            if (d.f) s[z].fileName = d.f;
+            if (d.l) s[z].link = d.l;
+            if (d.j) s[z].json = d.j;
           });
         }
       });
       return { ok: true, editable };
-    } catch { return { ok: false, editable: false }; }
+    } catch (e) {
+      console.error('Decode error:', e);
+      return { ok: false, editable: false };
+    }
   }
 
   function applyStateToUI() {
@@ -107,6 +127,9 @@
       if (s.gradient1.start !== '#FFFFFF' || s.gradient1.end !== '#FFFFFF') {
         updGrad(m.key, 1);
       }
+      ZONES.forEach(z => {
+        if (s[z].json) renderLottie(m.key, z);
+      });
       if (currentRole === 'edit') {
         const tcSw = el.querySelector('.color-swatch[data-f="topColor"]');
         const tcHx = el.querySelector('.hex-input[data-f="topColor"]');
@@ -161,14 +184,11 @@
   function buildViewPanel(mk) {
     const s = state[mk];
     let html = '';
-
     html += viewColorSection('Top Color', 'Background behind status bar & tab header', s.topColor);
-
-    html += viewLottieSection('top', s);
+    html += viewLottieSection('top', mk);
     html += viewGradientSection(s.gradient1);
-    html += viewLottieSection('center', s);
-    html += viewLottieSection('bottom', s);
-
+    html += viewLottieSection('center', mk);
+    html += viewLottieSection('bottom', mk);
     return html;
   }
 
@@ -185,8 +205,8 @@
     </div>`;
   }
 
-  function viewLottieSection(z, s) {
-    const d = s[z];
+  function viewLottieSection(z, mk) {
+    const d = state[mk][z];
     const color = ZONE_COLORS[z];
     const label = ZONE_LABELS[z];
     const desc = ZONE_DESCS[z];
@@ -195,18 +215,16 @@
     if (d.fileName) {
       fieldsHtml += `<div class="cfg-view-row">
         <span class="cfg-view-file">${esc(d.fileName)}</span>
-        ${d.json ? `<button class="cfg-dl-btn" data-dl-zone="${z}">Download</button>` : '<span class="cfg-view-none">In ZIP</span>'}
+        <button class="cfg-dl-btn" data-dl-mode="${mk}" data-dl-zone="${z}">${svgDl} Download</button>
       </div>`;
     } else {
       fieldsHtml += `<div class="cfg-view-row"><span class="cfg-view-none">No file uploaded</span></div>`;
     }
 
     if (d.link) {
-      fieldsHtml += `<div class="cfg-view-row">
+      fieldsHtml += `<div class="cfg-view-row" style="gap:6px">
         <a class="cfg-view-link" href="${esc(d.link)}" target="_blank" rel="noopener">${esc(d.link)}</a>
-      </div>
-      <div class="cfg-view-row">
-        <button class="cfg-copy-btn" data-copy="${esc(d.link)}">${svgCopy} Copy Link</button>
+        <button class="cfg-copy-btn" data-copy="${esc(d.link)}">${svgCopy} Copy</button>
       </div>`;
     }
 
@@ -243,11 +261,12 @@
     });
     el.querySelectorAll('.cfg-dl-btn').forEach(btn => {
       btn.addEventListener('click', () => {
+        const mode = btn.dataset.dlMode;
         const z = btn.dataset.dlZone;
-        const j = state[mk]?.[z]?.json;
-        if (!j) { toast('JSON not available — download from ZIP', true); return; }
-        dlBlob(new Blob([JSON.stringify(j, null, 2)], { type: 'application/json' }), `${mk}-${z}-lottie.json`);
-        toast('Downloaded ' + z + ' Lottie');
+        const j = state[mode]?.[z]?.json;
+        if (!j) { toast('JSON not available', true); return; }
+        dlBlob(new Blob([JSON.stringify(j, null, 2)], { type: 'application/json' }), state[mode][z].fileName || `${mode}-${z}-lottie.json`);
+        toast('Downloaded ' + ZONE_LABELS[z]);
       });
     });
   }
@@ -574,15 +593,30 @@
       navigator.clipboard.writeText(inp.value).then(() => toast('Handoff link copied'));
     });
     document.getElementById('allowEditCheck').addEventListener('change', e => {
-      const link = generateHandoffLink(e.target.checked);
-      if (link) document.getElementById('handoffLinkInput').value = link;
+      updateHandoffLink();
     });
   }
 
-  function generateHandoffLink(editable) {
+  function updateHandoffLink() {
+    const editable = document.getElementById('allowEditCheck').checked;
     const encoded = encodeConfig(editable);
-    if (!encoded) return '';
-    return window.location.origin + window.location.pathname + '#handoff=' + encoded;
+    if (!encoded) return;
+    const url = window.location.origin + window.location.pathname + '#handoff=' + encoded;
+    document.getElementById('handoffLinkInput').value = url;
+
+    const urlLen = url.length;
+    const warn = document.getElementById('linkSizeWarn');
+    if (urlLen > 100000) {
+      if (!warn) {
+        const w = document.createElement('div');
+        w.id = 'linkSizeWarn';
+        w.className = 'modal-link-warn';
+        w.textContent = 'Link is very large (' + Math.round(urlLen / 1024) + 'KB). Some platforms may truncate it. Consider also sharing the ZIP.';
+        document.getElementById('handoffLinkBar').appendChild(w);
+      }
+    } else if (warn) {
+      warn.remove();
+    }
   }
 
   function openModal() {
@@ -590,9 +624,13 @@
     const editCheck = document.getElementById('allowEditCheck');
     editCheck.checked = false;
 
-    const link = generateHandoffLink(false);
-    if (link) {
-      document.getElementById('handoffLinkInput').value = link;
+    const existing = document.getElementById('linkSizeWarn');
+    if (existing) existing.remove();
+
+    const encoded = encodeConfig(false);
+    if (encoded) {
+      const url = window.location.origin + window.location.pathname + '#handoff=' + encoded;
+      document.getElementById('handoffLinkInput').value = url;
       linkBar.style.display = 'block';
     } else {
       linkBar.style.display = 'none';
@@ -626,8 +664,9 @@
 
   window.__dl = (mk, z) => {
     const j = state[mk]?.[z]?.json; if (!j) return;
-    dlBlob(new Blob([JSON.stringify(j, null, 2)], { type: 'application/json' }), `${mk}-${z}-lottie.json`);
-    toast('Downloaded ' + z + ' Lottie');
+    const name = state[mk][z].fileName || `${mk}-${z}-lottie.json`;
+    dlBlob(new Blob([JSON.stringify(j, null, 2)], { type: 'application/json' }), name);
+    toast('Downloaded ' + ZONE_LABELS[z]);
   };
   window.__cp = t => { navigator.clipboard.writeText(t).then(() => toast('Copied')); };
 
@@ -637,7 +676,7 @@
     MODES.forEach(m => {
       const s = state[m.key]; if (!ZONES.some(z => s[z].json)) return;
       const f = zip.folder(m.key);
-      ZONES.forEach(z => { if (s[z].json) { f.file(`${z}-lottie.json`, JSON.stringify(s[z].json, null, 2)); has = true; } });
+      ZONES.forEach(z => { if (s[z].json) { f.file(s[z].fileName || `${z}-lottie.json`, JSON.stringify(s[z].json, null, 2)); has = true; } });
     });
     const cfg = buildCfg();
     zip.file('handoff-config.json', JSON.stringify(cfg, null, 2));
