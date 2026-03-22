@@ -17,9 +17,9 @@
   const state = {};
   MODES.forEach(m => {
     state[m.key] = {
-      top: { json: null, fileName: '', link: '' },
-      center: { json: null, fileName: '', link: '' },
-      bottom: { json: null, fileName: '', link: '' },
+      top: { json: null, jsonRaw: '', fileName: '', link: '' },
+      center: { json: null, jsonRaw: '', fileName: '', link: '' },
+      bottom: { json: null, jsonRaw: '', fileName: '', link: '' },
       topColor: '#FFFFFF',
       gradient1: { start: '#FFFFFF', end: '#FFFFFF' },
     };
@@ -106,7 +106,7 @@
             if (!s[z]) return;
             if (d.f) s[z].fileName = d.f;
             if (d.l) s[z].link = d.l;
-            if (d.j) s[z].json = d.j;
+            if (d.j) { s[z].json = d.j; s[z].jsonRaw = JSON.stringify(d.j); }
           });
         }
       });
@@ -263,9 +263,9 @@
       btn.addEventListener('click', () => {
         const mode = btn.dataset.dlMode;
         const z = btn.dataset.dlZone;
-        const j = state[mode]?.[z]?.json;
-        if (!j) { toast('JSON not available', true); return; }
-        dlBlob(new Blob([JSON.stringify(j, null, 2)], { type: 'application/json' }), state[mode][z].fileName || `${mode}-${z}-lottie.json`);
+        const d = state[mode]?.[z];
+        if (!d?.json) { toast('JSON not available', true); return; }
+        dlBlob(new Blob([d.jsonRaw], { type: 'application/json' }), d.fileName || `${mode}-${z}-lottie.json`);
         toast('Downloaded ' + ZONE_LABELS[z]);
       });
     });
@@ -498,6 +498,7 @@
         r.onload = ev => {
           try {
             s[z].json = JSON.parse(ev.target.result);
+            s[z].jsonRaw = ev.target.result;
             s[z].fileName = file.name;
             el.querySelector(`.file-label[data-z="${z}"]`).textContent = file.name;
             el.querySelector(`.file-label[data-z="${z}"]`).classList.add('has-file');
@@ -663,9 +664,9 @@
   function closeModal() { document.getElementById('overlay').classList.remove('open'); document.body.style.overflow = ''; }
 
   window.__dl = (mk, z) => {
-    const j = state[mk]?.[z]?.json; if (!j) return;
-    const name = state[mk][z].fileName || `${mk}-${z}-lottie.json`;
-    dlBlob(new Blob([JSON.stringify(j, null, 2)], { type: 'application/json' }), name);
+    const d = state[mk]?.[z]; if (!d?.json) return;
+    const name = d.fileName || `${mk}-${z}-lottie.json`;
+    dlBlob(new Blob([d.jsonRaw], { type: 'application/json' }), name);
     toast('Downloaded ' + ZONE_LABELS[z]);
   };
   window.__cp = t => { navigator.clipboard.writeText(t).then(() => toast('Copied')); };
@@ -676,7 +677,7 @@
     MODES.forEach(m => {
       const s = state[m.key]; if (!ZONES.some(z => s[z].json)) return;
       const f = zip.folder(m.key);
-      ZONES.forEach(z => { if (s[z].json) { f.file(s[z].fileName || `${z}-lottie.json`, JSON.stringify(s[z].json, null, 2)); has = true; } });
+      ZONES.forEach(z => { if (s[z].json) { f.file(s[z].fileName || `${z}-lottie.json`, s[z].jsonRaw); has = true; } });
     });
     const cfg = buildCfg();
     zip.file('handoff-config.json', JSON.stringify(cfg, null, 2));
