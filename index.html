@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lottie Emulator &mdash; redBus</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+    <header class="header">
+      <div class="header-left">
+        <h1 class="logo">Lottie Emulator</h1>
+        <span class="badge">redBus</span>
+      </div>
+      <div class="header-right">
+        <div class="mode-toggle" id="modeToggle" style="display:none">
+          <button class="mode-opt active" data-role="view" id="modeView">
+            <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M1 8s3-5.5 7-5.5S15 8 15 8s-3 5.5-7 5.5S1 8 1 8z" stroke="currentColor" stroke-width="1.3"/><circle cx="8" cy="8" r="2.5" stroke="currentColor" stroke-width="1.3"/></svg>
+            View
+          </button>
+          <button class="mode-opt" data-role="edit" id="modeEdit">
+            <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M11.5 1.5l3 3L5 14H2v-3L11.5 1.5z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>
+            Edit
+          </button>
+        </div>
+        <button class="btn btn-primary" id="shareBtn">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M4 7l4-4 4 4M8 3v9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M2 11v2.5a1.5 1.5 0 001.5 1.5h9a1.5 1.5 0 001.5-1.5V11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          Share with Devs
+        </button>
+      </div>
+    </header>
+    <main class="list" id="grid"></main>
+  </div>
+
+  <div class="overlay" id="overlay">
+    <div class="modal">
+      <div class="modal-head">
+        <div><h2>Developer Handoff</h2><p>Download Lottie JSONs and copy hex codes.</p></div>
+        <button class="modal-x" id="modalClose">&times;</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+      <div class="modal-link-bar" id="handoffLinkBar" style="display:none">
+        <label class="modal-link-label">Handoff Link</label>
+        <div class="modal-link-row">
+          <input type="text" class="modal-link-input" id="handoffLinkInput" readonly>
+          <button class="btn btn-primary btn-sm" id="copyLinkBtn">Copy Link</button>
+        </div>
+        <label class="modal-editable-toggle">
+          <input type="checkbox" id="allowEditCheck">
+          <span class="modal-editable-label">Allow editing <span class="modal-editable-hint">— for sharing with other designers</span></span>
+        </label>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-ghost" id="copyConfigBtn">Copy Config JSON</button>
+        <button class="btn btn-primary" id="downloadZipBtn">Download All (ZIP)</button>
+      </div>
+    </div>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
