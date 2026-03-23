@@ -2,10 +2,10 @@
   'use strict';
 
   const MODES = [
-    { key: 'android-light', platform: 'android', theme: 'light', label: 'Android \u00B7 Light' },
-    { key: 'android-dark',  platform: 'android', theme: 'dark',  label: 'Android \u00B7 Dark' },
-    { key: 'ios-light',     platform: 'ios',     theme: 'light', label: 'iOS \u00B7 Light' },
-    { key: 'ios-dark',      platform: 'ios',     theme: 'dark',  label: 'iOS \u00B7 Dark' },
+    { key: 'android-light', platform: 'android', theme: 'light', label: 'Pixel 10 \u00B7 Light' },
+    { key: 'android-dark',  platform: 'android', theme: 'dark',  label: 'Pixel 10 \u00B7 Dark' },
+    { key: 'ios-light',     platform: 'ios',     theme: 'light', label: 'iPhone 17 \u00B7 Light' },
+    { key: 'ios-dark',      platform: 'ios',     theme: 'dark',  label: 'iPhone 17 \u00B7 Dark' },
   ];
   const ZONES = ['top', 'center', 'bottom'];
   const ZONE_COLORS = { top: 'red', center: 'grn', bottom: 'blu' };
